@@ -8,9 +8,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,6 +26,9 @@ class RecouvrementApiIntegrationTest {
 
     @Autowired
     private MockMvcTester mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void connexionReturnsTheKnownEmployeur() {
@@ -101,6 +107,16 @@ class RecouvrementApiIntegrationTest {
         assertThat(deposer(EMPLOYEUR_ID, sessionConnectee(), """
                 {"mois": 3.9, "annee": 2024, "montant": 1000.00}
                 """)).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void depotKeepsEveryDigitOfAMontantSentAsADecimalString() {
+        assertThat(deposer(EMPLOYEUR_ID, sessionConnectee(), """
+                {"mois": 9, "annee": 2024, "montant": "12345678901234567.89"}
+                """)).hasStatus(HttpStatus.CREATED);
+
+        assertThat(jdbcTemplate.queryForObject("select assiette from declaration where employeur_id = ? and annee = 2024 and mois = 9",
+                BigDecimal.class, EMPLOYEUR_ID)).isEqualTo(new BigDecimal("12345678901234567.89"));
     }
 
     @Test

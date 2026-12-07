@@ -1,7 +1,7 @@
 import { AbstractControl, ValidationErrors } from '@angular/forms';
 
 export type MontantInvalide = 'format' | 'negatif' | 'decimales';
-export type AnalyseMontant = { montant: number } | { invalide: MontantInvalide };
+export type AnalyseMontant = { montant: string } | { invalide: MontantInvalide };
 
 const SEPARATEURS_DE_MILLIERS = /[\s  ]/g;
 
@@ -16,7 +16,7 @@ export function analyserMontant(saisie: string): AnalyseMontant {
   if (/\.\d{3,}$/.test(normalise)) {
     return { invalide: 'decimales' };
   }
-  return { montant: Number(normalise) };
+  return { montant: normalise };
 }
 
 export function montantValide(control: AbstractControl<string>): ValidationErrors | null {
@@ -29,6 +29,7 @@ export function montantValide(control: AbstractControl<string>): ValidationError
 
 const FORMAT_EUROS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 
-export function formaterMontant(montant: number): string {
-  return FORMAT_EUROS.format(montant);
+export function formaterMontant(montant: string): string {
+  // Intl formats a decimal string without going through a float; the ES2022 typings only declare numbers.
+  return FORMAT_EUROS.format(montant as unknown as number);
 }

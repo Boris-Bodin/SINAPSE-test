@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, map, of, timeout } from 'rxjs';
+import { DELAI_REPONSE_SERVEUR_MS } from '../shared/delai-reponse';
 
 export type ConnexionOutcome = 'connecte' | 'employeur-inconnu' | 'indisponible';
 
@@ -10,9 +11,12 @@ export class ConnexionApi {
 
   connecter(employeurId: string): Observable<ConnexionOutcome> {
     return this.http.post('/api/connexion', { employeurId }).pipe(
+      timeout(DELAI_REPONSE_SERVEUR_MS),
       map((): ConnexionOutcome => 'connecte'),
-      catchError((erreur: HttpErrorResponse) =>
-        of<ConnexionOutcome>(erreur.status === 404 ? 'employeur-inconnu' : 'indisponible'),
+      catchError((erreur: unknown) =>
+        of<ConnexionOutcome>(
+          erreur instanceof HttpErrorResponse && erreur.status === 404 ? 'employeur-inconnu' : 'indisponible',
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ export type DepotOutcome =
   | 'montant-refuse'
   | 'session-expiree'
   | 'indisponible'
+  | 'sans-reponse'
   | 'refuse';
 
 export function depotOutcomeDepuisStatut(statut: number): DepotOutcome {

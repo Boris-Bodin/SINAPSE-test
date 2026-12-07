@@ -16,7 +16,7 @@ import { Router } from '@angular/router';
 import { SessionStore } from '../session/session.store';
 import { focusAfterRender, focusFirstInvalidField } from '../shared/focus';
 import { MessagesSansRegionLive, annonceChampsACorriger } from '../shared/formulaires';
-import { BrouillonDeclaration } from './brouillon-declaration';
+import { BrouillonDeclaration, SaisieDeclaration } from './brouillon-declaration';
 import { Declaration, DeclarationApi } from './declaration.api';
 import { DepotOutcome } from './depot-outcome';
 import { analyserMontant, formaterMontant, montantValide } from './montant';
@@ -47,6 +47,8 @@ export class DepotDeclarationPage {
   private readonly titre = viewChild<ElementRef<HTMLElement>>('titre');
   private readonly bandeau = viewChild<ElementRef<HTMLElement>>('bandeau');
   private readonly champMois = viewChild<ElementRef<HTMLElement>>('champMois');
+  private readonly boutonDeposer = viewChild('boutonDeposer', { read: ElementRef });
+  private saisieEnvoyee: SaisieDeclaration | null = null;
 
   protected readonly mois = MOIS;
   protected readonly annees = anneesDeclarables(new Date());
@@ -91,13 +93,18 @@ export class DepotDeclarationPage {
       this.signalerChampsACorriger();
       return;
     }
-    const declaration = this.declarationSaisie();
-    this.envoiEnCours.set(true);
-    this.resultat.set(null);
-    this.declarationEnvoyee.set(declaration);
-    this.api
-      .deposer(this.employeurId(), declaration)
-      .subscribe((outcome) => this.traiter(outcome));
+    this.envoyer(this.form.getRawValue(), this.declarationSaisie());
+  }
+
+  protected renvoyer(): void {
+    const saisie = this.saisieEnvoyee;
+    const declaration = this.declarationEnvoyee();
+    if (this.envoiEnCours() || !saisie || !declaration) {
+      return;
+    }
+    this.form.setValue(saisie);
+    this.envoyer(saisie, declaration);
+    focusAfterRender(() => this.boutonDeposer()?.nativeElement, this.injector);
   }
 
   protected deposerUneAutre(): void {
@@ -105,11 +112,6 @@ export class DepotDeclarationPage {
     this.resultat.set(null);
     this.declarationEnvoyee.set(null);
     focusAfterRender(() => this.champMois()?.nativeElement, this.injector);
-  }
-
-  protected corrigerLaPeriode(event: Event): void {
-    event.preventDefault();
-    this.champMois()?.nativeElement.focus();
   }
 
   protected messageMontant(): string {
@@ -140,6 +142,27 @@ export class DepotDeclarationPage {
     focusFirstInvalidField(this.host, this.injector);
   }
 
+  private envoyer(saisie: SaisieDeclaration, declaration: Declaration): void {
+    this.saisieEnvoyee = saisie;
+    this.envoiEnCours.set(true);
+    this.figerPeriode();
+    this.resultat.set(null);
+    this.declarationEnvoyee.set(declaration);
+    this.api
+      .deposer(this.employeurId(), declaration)
+      .subscribe((outcome) => this.traiter(outcome));
+  }
+
+  private figerPeriode(): void {
+    this.form.controls.mois.disable();
+    this.form.controls.annee.disable();
+  }
+
+  private libererPeriode(): void {
+    this.form.controls.mois.enable();
+    this.form.controls.annee.enable();
+  }
+
   private declarationSaisie(): Declaration {
     const { mois, annee, montant } = this.form.getRawValue();
     const analyse = analyserMontant(montant);
@@ -151,6 +174,7 @@ export class DepotDeclarationPage {
 
   private traiter(outcome: DepotOutcome): void {
     this.envoiEnCours.set(false);
+    this.libererPeriode();
     switch (outcome) {
       case 'montant-refuse':
         this.form.controls.montant.setErrors({ refuseParLeServeur: true });

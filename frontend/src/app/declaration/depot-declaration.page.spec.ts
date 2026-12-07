@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { axeViolations } from '../../testing/accessibility';
 import { SessionStore } from '../session/session.store';
+import { DELAI_REPONSE_SERVEUR_MS } from '../shared/delai-reponse';
 import { provideFormulaires } from '../shared/formulaires';
 import { BrouillonDeclaration } from './brouillon-declaration';
 import { DepotDeclarationPage } from './depot-declaration.page';
@@ -33,7 +34,10 @@ describe('DepotDeclarationPage', () => {
     await fixture.whenStable();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   const champ = <T extends HTMLElement>(selecteur: string) => page.querySelector<T>(selecteur)!;
 
@@ -53,6 +57,10 @@ describe('DepotDeclarationPage', () => {
     choisir('#mois', 'mars');
     choisir('#annee', String(new Date().getFullYear()));
     saisirMontant('12 500,50');
+  }
+
+  function boutonNomme(libelle: string): HTMLButtonElement {
+    return Array.from(page.querySelectorAll('button')).find((bouton) => bouton.textContent?.trim() === libelle)!;
   }
 
   async function deposer(): Promise<void> {
@@ -155,11 +163,32 @@ describe('DepotDeclarationPage', () => {
     await deposer();
 
     const requete = http.expectOne(URL_DEPOT);
-    expect(requete.request.body).toEqual({ mois: 3, annee: new Date().getFullYear(), montant: 12500.5 });
+    expect(requete.request.body).toEqual({ mois: 3, annee: new Date().getFullYear(), montant: '12500.50' });
     expect(champ('button[type="submit"]').getAttribute('aria-disabled')).toBe('true');
     expect(champ('button[type="submit"]').textContent).toContain('Envoi en cours…');
     expect(champ('[role="status"]').textContent).toContain('Envoi de la déclaration en cours');
+    expect(champ('[role="status"]').closest('[aria-busy="true"]')).toBeNull();
+    expect(champ('#montant').closest('[aria-busy="true"]')).not.toBeNull();
+    expect(champ<HTMLInputElement>('#montant').readOnly).toBe(true);
+    expect(champ('#montant').closest('mat-form-field')!.classList).toContain('montant--fige');
     requete.flush({}, { status: 201, statusText: 'Created' });
+  });
+
+  it('n’envoie qu’une requête quand le formulaire est soumis deux fois pendant l’envoi', async () => {
+    remplirDeclarationValide();
+    const formulaire = champ<HTMLFormElement>('form');
+
+    formulaire.requestSubmit();
+    formulaire.requestSubmit();
+    await fixture.whenStable();
+
+    http.expectOne(URL_DEPOT).flush({}, { status: 201, statusText: 'Created' });
+  });
+
+  it('explique l’assiette près du montant', () => {
+    const description = champ('#montant').closest('fieldset')!.getAttribute('aria-describedby');
+
+    expect(champ(`#${description}`).textContent).toContain('Montant servant au calcul de vos cotisations.');
   });
 
   it('confirme le dépôt et place le focus sur la confirmation', async () => {
@@ -194,6 +223,36 @@ describe('DepotDeclarationPage', () => {
 
     expect(document.activeElement?.textContent).toContain('Envoi impossible');
     expect(champ<HTMLInputElement>('#montant').value).toBe('12 500,50');
+  });
+
+  it('renvoie la même déclaration quand le service ne répond pas, puis confirme celle déjà enregistrée', async () => {
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+    remplirDeclarationValide();
+    await deposer();
+    const premierEnvoi = http.expectOne(URL_DEPOT);
+
+    await vi.advanceTimersByTimeAsync(DELAI_REPONSE_SERVEUR_MS);
+    await fixture.whenStable();
+
+    expect(premierEnvoi.cancelled).toBe(true);
+    expect(document.activeElement?.textContent).toContain("Le service n'a pas répondu à temps");
+
+    choisir('#mois', 'avril');
+    boutonNomme('Renvoyer la déclaration').click();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(champ('button[type="submit"]'));
+    expect(champ<HTMLSelectElement>('#mois').selectedOptions[0].text.trim()).toBe('mars');
+    const renvoi = http.expectOne(URL_DEPOT);
+    expect(renvoi.request.body).toEqual(premierEnvoi.request.body);
+
+    renvoi.flush({}, { status: 200, statusText: 'OK' });
+    await fixture.whenStable();
+
+    expect(document.activeElement?.textContent).toContain('Déclaration déjà enregistrée');
   });
 
   it('conserve la saisie et renvoie vers la connexion quand la session a expiré', async () => {

@@ -10,7 +10,6 @@
           <strong>Que faire :</strong> vérifiez la période. Si elle est juste, la déclaration déjà
           déposée ne peut pas être modifiée en ligne.
         </p>
-        <a href="#mois" (click)="corrigerLaPeriode($event)">Corriger la période</a>
       </section>
     }
     @case ('indisponible') {
@@ -21,8 +20,21 @@
           <strong>Que faire :</strong> vérifiez votre connexion internet, puis réessayez. Renvoyer
           la même déclaration ne crée pas de doublon.
         </p>
-        <button matButton="outlined" type="button" class="action" (click)="deposer()">
+        <button matButton="outlined" type="button" class="action" (click)="renvoyer()">
           Réessayer l'envoi
+        </button>
+      </section>
+    }
+    @case ('sans-reponse') {
+      <section #bandeau tabindex="-1" class="bandeau bandeau--alerte">
+        <h2>Le service n'a pas répondu à temps</h2>
+        <p>Votre déclaration a peut-être été enregistrée. Votre saisie est conservée.</p>
+        <p>
+          <strong>Que faire :</strong> renvoyez la même déclaration. Si elle avait déjà été
+          enregistrée, elle ne le sera pas une seconde fois.
+        </p>
+        <button matButton="outlined" type="button" class="action" (click)="renvoyer()">
+          Renvoyer la déclaration
         </button>
       </section>
     }
@@ -44,12 +56,18 @@
         <p>Une déclaration identique avait déjà été déposée pour cette période. Rien n'a été modifié.</p>
       }
       <dl class="recapitulatif">
-        <dt>Employeur</dt>
-        <dd>{{ employeurId() }}</dd>
-        <dt>Période</dt>
-        <dd>{{ periodeEnvoyee() }}</dd>
-        <dt>Assiette</dt>
-        <dd>{{ montantEnvoye() }}</dd>
+        <div>
+          <dt>Employeur</dt>
+          <dd>{{ employeurId() }}</dd>
+        </div>
+        <div>
+          <dt>Période</dt>
+          <dd>{{ periodeEnvoyee() }}</dd>
+        </div>
+        <div class="recapitulatif__montant">
+          <dt>Assiette</dt>
+          <dd>{{ montantEnvoye() }}</dd>
+        </div>
       </dl>
     </section>
     <button matButton="outlined" type="button" class="action" (click)="deposerUneAutre()">
@@ -61,15 +79,14 @@
     <form
       [formGroup]="form"
       (ngSubmit)="deposer()"
-      [attr.aria-busy]="envoiEnCours()"
       novalidate
       class="formulaire"
     >
-      <fieldset class="periode" aria-describedby="periode-aide">
-        <legend>Période déclarée</legend>
+      <fieldset class="bloc" aria-describedby="periode-aide" [attr.aria-busy]="envoiEnCours()">
+        <legend><span class="bloc__etape" aria-hidden="true">1</span>Période déclarée</legend>
         <p id="periode-aide" class="aide">Mois et année auxquels se rapporte le montant.</p>
         <div class="periode__champs">
-          <mat-form-field class="periode__mois">
+          <mat-form-field>
             <mat-label>Mois</mat-label>
             <select matNativeControl #champMois id="mois" formControlName="mois">
               <option [ngValue]="null">Choisir un mois</option>
@@ -80,7 +97,7 @@
             <mat-error>Choisissez le mois de la période.</mat-error>
           </mat-form-field>
 
-          <mat-form-field class="periode__annee">
+          <mat-form-field>
             <mat-label>Année</mat-label>
             <select matNativeControl id="annee" formControlName="annee">
               <option [ngValue]="null">Choisir</option>
@@ -93,23 +110,28 @@
         </div>
       </fieldset>
 
-      <mat-form-field class="montant">
-        <mat-label>Montant de l'assiette, en euros</mat-label>
-        <input
-          matInput
-          id="montant"
-          formControlName="montant"
-          inputmode="decimal"
-          autocomplete="off"
-          [readonly]="envoiEnCours()"
-        />
-        <span matTextSuffix aria-hidden="true">€</span>
-        <mat-hint>Deux décimales au plus. Par exemple : 12&nbsp;500,00</mat-hint>
-        <mat-error>{{ messageMontant() }}</mat-error>
-      </mat-form-field>
+      <fieldset class="bloc" aria-describedby="assiette-aide" [attr.aria-busy]="envoiEnCours()">
+        <legend><span class="bloc__etape" aria-hidden="true">2</span>Assiette déclarée</legend>
+        <p id="assiette-aide" class="aide">Montant servant au calcul de vos cotisations.</p>
+        <mat-form-field class="montant" [class.montant--fige]="envoiEnCours()">
+          <mat-label>Montant, en euros</mat-label>
+          <input
+            matInput
+            id="montant"
+            formControlName="montant"
+            inputmode="decimal"
+            autocomplete="off"
+            [readonly]="envoiEnCours()"
+          />
+          <span matTextSuffix aria-hidden="true">€</span>
+          <mat-hint>Deux décimales au plus. Par exemple : 12&nbsp;500,00</mat-hint>
+          <mat-error>{{ messageMontant() }}</mat-error>
+        </mat-form-field>
+      </fieldset>
 
       <div class="envoi">
         <button
+          #boutonDeposer
           matButton="filled"
           type="submit"
           class="action"

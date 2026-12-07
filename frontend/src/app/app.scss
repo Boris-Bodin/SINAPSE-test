@@ -11,26 +11,62 @@
   justify-content: space-between;
   align-items: center;
   max-width: 960px;
+  min-height: 64px;
+  box-sizing: border-box;
   margin: 0 auto;
-  padding: 16px 24px;
+  padding: 12px 24px;
 
   p {
     margin: 0;
   }
+
+  @media (max-width: 599.98px) {
+    padding-inline: 16px;
+  }
 }
 
 .entete__nom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-weight: 700;
   font-size: 1.125rem;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
 }
 
 .entete__espace {
+  padding-left: 12px;
+  border-left: 1px solid rgb(255 255 255 / 40%);
   font-weight: 400;
+  font-size: 1rem;
+  letter-spacing: normal;
+}
+
+.entete__session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+  font: var(--mat-sys-body-medium);
+
+  svg {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 }
 
 .contenu {
-  max-width: 640px;
+  max-width: 680px;
   margin: 0 auto;
   padding: 48px 24px;
+
+  @media (max-width: 599.98px) {
+    padding: 24px 16px 32px;
+  }
 }

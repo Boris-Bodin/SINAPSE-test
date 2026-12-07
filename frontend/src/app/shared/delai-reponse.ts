@@ -1,0 +1,1 @@
+export const DELAI_REPONSE_SERVEUR_MS = 15_000;

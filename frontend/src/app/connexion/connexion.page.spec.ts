@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { axeViolations } from '../../testing/accessibility';
 import { SessionStore } from '../session/session.store';
+import { DELAI_REPONSE_SERVEUR_MS } from '../shared/delai-reponse';
 import { provideFormulaires } from '../shared/formulaires';
 import { ConnexionPage } from './connexion.page';
 
@@ -28,7 +29,10 @@ describe('ConnexionPage', () => {
     await fixture.whenStable();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   const identifiant = () => page.querySelector<HTMLInputElement>('input')!;
 
@@ -66,6 +70,21 @@ describe('ConnexionPage', () => {
     expect(document.activeElement).toBe(identifiant());
     expect(identifiant().value).toBe('EMP-999');
     expect(page.textContent).toContain('Aucun employeur ne correspond à « EMP-999 »');
+  });
+
+  it('cesse d’attendre et signale le service indisponible quand il ne répond pas', async () => {
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
+    await seConnecter('EMP-001');
+    const requete = http.expectOne('/api/connexion');
+
+    await vi.advanceTimersByTimeAsync(DELAI_REPONSE_SERVEUR_MS);
+    await fixture.whenStable();
+
+    expect(requete.cancelled).toBe(true);
+    expect(document.activeElement?.textContent).toContain('Connexion impossible : le service ne répond pas');
   });
 
   it('ouvre la session et mène au dépôt', async () => {
