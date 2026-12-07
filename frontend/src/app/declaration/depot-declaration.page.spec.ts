@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { axeViolations } from '../../testing/accessibility';
 import { SessionStore } from '../session/session.store';
 import { provideFormulaires } from '../shared/formulaires';
 import { BrouillonDeclaration } from './brouillon-declaration';
@@ -58,6 +59,29 @@ describe('DepotDeclarationPage', () => {
     champ<HTMLButtonElement>('button[type="submit"]').click();
     await fixture.whenStable();
   }
+
+  it('ne présente aucune violation axe à l’ouverture', async () => {
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  it('ne présente aucune violation axe quand les erreurs sont affichées', async () => {
+    await deposer();
+
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  it.each([
+    [201, 'Created'],
+    [409, 'Conflict'],
+  ])('ne présente aucune violation axe après une réponse %i', async (status, statusText) => {
+    remplirDeclarationValide();
+    await deposer();
+
+    http.expectOne(URL_DEPOT).flush({}, { status, statusText });
+    await fixture.whenStable();
+
+    expect(await axeViolations(page)).toEqual([]);
+  });
 
   it('place le focus sur le premier champ invalide, le mois, quand le formulaire est vide', async () => {
     await deposer();

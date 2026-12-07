@@ -93,6 +93,7 @@ Accessibilité :
 - Envoi : bouton `disabledInteractive` (`aria-disabled`, garde le focus), second envoi ignoré, zone `role="status"` « Envoi de la déclaration en cours ».
 - Résultat (201, 200, 409, panne) : encadré qui reçoit le focus. La saisie n'est jamais effacée sur une erreur. Une session expirée (401, 403) renvoie à la connexion et restitue la saisie après reconnexion du même employeur.
 - Parcours vérifié avec NVDA 2026.3 et Chrome, journal de parole à l'appui.
+- axe-core contrôle les deux écrans dans les tests Vitest (`src/testing/accessibility.ts`) : ouverture, erreurs affichées et réponses 201 et 409. La règle de contraste est désactivée, car jsdom ne calcule pas les couleurs ; le contraste reste à vérifier dans un navigateur.
 
 ## Tests
 

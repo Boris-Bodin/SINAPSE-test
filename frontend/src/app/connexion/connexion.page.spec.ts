@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { axeViolations } from '../../testing/accessibility';
 import { SessionStore } from '../session/session.store';
 import { provideFormulaires } from '../shared/formulaires';
 import { ConnexionPage } from './connexion.page';
@@ -37,6 +38,16 @@ describe('ConnexionPage', () => {
     page.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
     await fixture.whenStable();
   }
+
+  it('ne présente aucune violation axe à l’ouverture', async () => {
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  it('ne présente aucune violation axe quand l’erreur est affichée', async () => {
+    await seConnecter('');
+
+    expect(await axeViolations(page)).toEqual([]);
+  });
 
   it.each(['', '   '])('place le focus sur l’identifiant quand il vaut « %s »', async (valeur) => {
     await seConnecter(valeur);
