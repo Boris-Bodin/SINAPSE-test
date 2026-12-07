@@ -1,0 +1,74 @@
+.periode {
+  border: 0;
+  margin: 0;
+  padding: 0;
+
+  legend {
+    font: var(--mat-sys-title-medium);
+    padding: 0;
+  }
+}
+
+.periode__champs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 16px;
+  margin-top: 12px;
+}
+
+.periode__mois {
+  width: 220px;
+}
+
+.periode__annee {
+  width: 140px;
+}
+
+.montant {
+  width: 100%;
+  max-width: 300px;
+
+  input {
+    text-align: right;
+  }
+}
+
+.envoi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.recapitulatif {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 20px;
+  margin: 0;
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+.spinner {
+  animation: rotation 0.9s linear infinite;
+}
+
+@keyframes rotation {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

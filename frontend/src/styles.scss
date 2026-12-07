@@ -1,1 +1,128 @@
-/* You can add global styles to this file, and also import other style files */
+@use 'sass:string';
+@use '@angular/cdk' as cdk;
+@use '@angular/material' as mat;
+@use 'theme-colors' as sinapse;
+
+$police: string.unquote('"Noto Sans", system-ui, sans-serif');
+
+:root {
+  --sinapse-bleu-nuit: #0f3f59;
+  --sinapse-cyan: #52b6cf;
+}
+
+html {
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: (
+        primary: sinapse.$primary-palette,
+        tertiary: sinapse.$tertiary-palette,
+      ),
+      typography: (
+        plain-family: $police,
+        brand-family: $police,
+      ),
+      density: 0,
+    )
+  );
+}
+
+@include cdk.a11y-visually-hidden();
+
+body {
+  margin: 0;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-low);
+}
+
+a {
+  color: var(--mat-sys-primary);
+  font-weight: 600;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--mat-sys-primary);
+  outline-offset: 3px;
+}
+
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+.carte {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+
+  h1 {
+    margin: 0;
+    font: var(--mat-sys-headline-medium);
+  }
+}
+
+.intro,
+.aide {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.aide {
+  font: var(--mat-sys-body-medium);
+}
+
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.action {
+  align-self: flex-start;
+  min-height: 48px;
+}
+
+.bandeau {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border: 2px solid var(--bandeau-couleur);
+  border-radius: 8px;
+  background: var(--bandeau-fond);
+
+  h2 {
+    margin: 0;
+    font: var(--mat-sys-title-large);
+    color: var(--bandeau-couleur);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.bandeau--erreur {
+  --bandeau-couleur: var(--mat-sys-error);
+  --bandeau-fond: var(--mat-sys-error-container);
+}
+
+.bandeau--alerte {
+  --bandeau-couleur: #93370d;
+  --bandeau-fond: #fffaeb;
+}
+
+.bandeau--info {
+  --bandeau-couleur: var(--sinapse-bleu-nuit);
+  --bandeau-fond: #eef8fb;
+}
+
+.bandeau--succes {
+  --bandeau-couleur: #067647;
+  --bandeau-fond: #ecfdf3;
+}

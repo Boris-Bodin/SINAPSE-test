@@ -1,0 +1,49 @@
+<section class="carte">
+  <h1>Connexion</h1>
+
+  @if (serviceIndisponible()) {
+    <section #bandeau tabindex="-1" class="bandeau bandeau--alerte">
+      <h2>Connexion impossible : le service ne répond pas</h2>
+      <p>Vérifiez votre connexion internet, puis réessayez.</p>
+    </section>
+  } @else if (sessionExpiree()) {
+    <section #bandeau tabindex="-1" class="bandeau bandeau--info">
+      <h2>Votre session a expiré</h2>
+      <p>Reconnectez-vous pour reprendre votre déclaration. Votre saisie a été conservée.</p>
+    </section>
+  }
+
+  <p class="intro">Saisissez votre identifiant employeur pour accéder au dépôt de déclaration.</p>
+
+  <form [formGroup]="form" (ngSubmit)="connecter()" novalidate class="formulaire">
+    <mat-form-field>
+      <mat-label>Identifiant employeur</mat-label>
+      <input
+        matInput
+        formControlName="identifiant"
+        autocomplete="username"
+        spellcheck="false"
+        [readonly]="connexionEnCours()"
+      />
+      <mat-hint>Par exemple : EMP-001</mat-hint>
+      <mat-error>
+        @if (form.controls.identifiant.hasError('inconnu')) {
+          Aucun employeur ne correspond à « {{ form.controls.identifiant.getError('inconnu') }} ».
+          Vérifiez l'identifiant.
+        } @else {
+          Saisissez votre identifiant employeur.
+        }
+      </mat-error>
+    </mat-form-field>
+
+    <button
+      matButton="filled"
+      type="submit"
+      class="action"
+      [disabled]="connexionEnCours()"
+      disabledInteractive
+    >
+      {{ connexionEnCours() ? 'Connexion en cours…' : 'Se connecter' }}
+    </button>
+  </form>
+</section>

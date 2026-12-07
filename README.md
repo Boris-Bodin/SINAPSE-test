@@ -69,6 +69,31 @@ Si le processus s'arrête après l'envoi JMS mais avant le commit qui marque l'a
 
 Limite : Artemis ne retient que les 20 000 derniers identifiants reçus (`id-cache-size`, valeur par défaut). Un renvoi survenant après plus de 20 000 messages porteurs d'un identifiant serait de nouveau livré. Le consommateur reste la dernière ligne de défense.
 
+## Frontend
+
+Deux écrans Angular Material, routés par `frontend/src/app/app.routes.ts` :
+
+| Route | Écran | Appel |
+|-------|-------|-------|
+| `/connexion` | Identifiant employeur | `POST /api/connexion` |
+| `/declaration` | Dépôt : période (mois, année N à N-2), montant de l'assiette | `POST /api/employeurs/{id}/declarations` |
+
+`/declaration` exige une session ouverte côté client, sinon redirection vers `/connexion`. La session client est en mémoire : un rechargement de page ramène à la connexion.
+
+Thème : palette Material 3 générée depuis `#1b6179` (bleu canard SINAPSE, `src/_theme-colors.scss`), en-tête `#0f3f59`, filet `#52b6cf`. Le cyan `#52b6cf` n'atteint pas 4,5:1 sur blanc : il ne porte jamais de texte.
+
+Accessibilité :
+
+- Période : deux `<select matNativeControl>` natifs dans un `<fieldset>`. `<input type="month">` n'est pas pris en charge par Firefox ni Safari desktop et se rend mal aux lecteurs d'écran ; un champ texte « MM/AAAA » impose un format à deviner.
+  L'aide de la période décrit le `<fieldset>` (`aria-describedby`), pas chaque liste : NVDA lisait la même aide sur Mois et sur Année.
+- Montant : `type="text"` + `inputmode="decimal"`, virgule et espaces acceptés, deux décimales au plus.
+- Erreurs affichées seulement après un envoi, pas en quittant un champ (`ErrorStateMatcher` de `shared/formulaires.ts`).
+- Formulaire invalide : aucun appel API, focus sur le premier champ invalide (classe `ng-invalid` : Material ne pose pas `aria-invalid` sur un champ obligatoire vide) et annonce des champs à corriger, par exemple « 3 champs à corriger : Mois, Année, Montant. ».
+- Messages des champs : la région `aria-live` de Material est retirée (`MessagesSansRegionLive`). Avec elle, NVDA lisait chaque erreur deux fois et relisait l'aide à chaque frappe.
+- Envoi : bouton `disabledInteractive` (`aria-disabled`, garde le focus), second envoi ignoré, zone `role="status"` « Envoi de la déclaration en cours ».
+- Résultat (201, 200, 409, panne) : encadré qui reçoit le focus. La saisie n'est jamais effacée sur une erreur. Une session expirée (401, 403) renvoie à la connexion et restitue la saisie après reconnexion du même employeur.
+- Parcours vérifié avec NVDA 2026.3 et Chrome, journal de parole à l'appui.
+
 ## Tests
 
 ```bash

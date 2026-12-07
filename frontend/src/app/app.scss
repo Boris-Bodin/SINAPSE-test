@@ -1,0 +1,36 @@
+.entete {
+  background: var(--sinapse-bleu-nuit);
+  border-bottom: 4px solid var(--sinapse-cyan);
+  color: #ffffff;
+}
+
+.entete__contenu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 24px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.entete__nom {
+  font-weight: 700;
+  font-size: 1.125rem;
+  letter-spacing: 0.02em;
+}
+
+.entete__espace {
+  font-weight: 400;
+}
+
+.contenu {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
