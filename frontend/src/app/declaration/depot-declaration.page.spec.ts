@@ -222,6 +222,7 @@ describe('DepotDeclarationPage', () => {
     await fixture.whenStable();
 
     expect(document.activeElement?.textContent).toContain('Envoi impossible');
+    expect(document.activeElement?.textContent).toContain("Nous n'avons pas reçu la confirmation du dépôt.");
     expect(champ<HTMLInputElement>('#montant').value).toBe('12 500,50');
   });
 
