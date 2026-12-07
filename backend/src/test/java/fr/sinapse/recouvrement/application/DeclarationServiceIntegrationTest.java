@@ -3,6 +3,7 @@ package fr.sinapse.recouvrement.application;
 import fr.sinapse.TestcontainersConfiguration;
 import fr.sinapse.recouvrement.domain.CalculException;
 import fr.sinapse.recouvrement.domain.Declaration;
+import fr.sinapse.recouvrement.domain.DeclarationDejaDeposeeException;
 import jakarta.jms.ConnectionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.YearMonth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -47,11 +49,11 @@ class DeclarationServiceIntegrationTest {
     }
 
     @Test
-    void deposerPersistsDeclarationCreditsSoldeAndPublishesAvisEcheance() throws CalculException {
+    void deposerPersistsDeclarationCreditsSoldeAndPublishesAvisEcheance() throws Exception {
         int declarationsAvant = countDeclarations();
         BigDecimal soldeAvant = soldeEmployeur();
 
-        declarationService.deposer(new Declaration(EMPLOYEUR_ID, new BigDecimal("1000.00")));
+        declarationService.deposer(declaration(YearMonth.of(2025, 1), "1000.00"));
 
         assertThat(countDeclarations()).isEqualTo(declarationsAvant + 1);
         assertThat(soldeEmployeur()).isEqualByComparingTo(soldeAvant.add(new BigDecimal("100.00")));
@@ -63,7 +65,7 @@ class DeclarationServiceIntegrationTest {
         int declarationsAvant = countDeclarations();
         BigDecimal soldeAvant = soldeEmployeur();
 
-        assertThatThrownBy(() -> declarationService.deposer(new Declaration(EMPLOYEUR_ID, new BigDecimal("-1.00"))))
+        assertThatThrownBy(() -> declarationService.deposer(declaration(YearMonth.of(2025, 2), "-1.00")))
                 .isInstanceOf(CalculException.class);
 
         assertThat(countDeclarations()).isEqualTo(declarationsAvant);
@@ -77,8 +79,8 @@ class DeclarationServiceIntegrationTest {
 
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             try {
-                declarationService.deposer(new Declaration(EMPLOYEUR_ID, new BigDecimal("1000.00")));
-            } catch (CalculException e) {
+                declarationService.deposer(declaration(YearMonth.of(2025, 3), "1000.00"));
+            } catch (CalculException | DeclarationDejaDeposeeException e) {
                 throw new IllegalStateException(e);
             }
             status.setRollbackOnly();
@@ -86,6 +88,26 @@ class DeclarationServiceIntegrationTest {
 
         assertThat(countDeclarations()).isEqualTo(declarationsAvant);
         assertThat(avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE)).isNull();
+    }
+
+    @Test
+    void deposerRejectsASecondDeclarationForTheSamePeriode() throws Exception {
+        YearMonth periode = YearMonth.of(2025, 4);
+        declarationService.deposer(declaration(periode, "1000.00"));
+        avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE);
+        int declarationsAvant = countDeclarations();
+        BigDecimal soldeAvant = soldeEmployeur();
+
+        assertThatThrownBy(() -> declarationService.deposer(declaration(periode, "500.00")))
+                .isInstanceOf(DeclarationDejaDeposeeException.class);
+
+        assertThat(countDeclarations()).isEqualTo(declarationsAvant);
+        assertThat(soldeEmployeur()).isEqualByComparingTo(soldeAvant);
+        assertThat(avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE)).isNull();
+    }
+
+    private Declaration declaration(YearMonth periode, String assiette) {
+        return new Declaration(EMPLOYEUR_ID, periode, new BigDecimal(assiette));
     }
 
     private int countDeclarations() {

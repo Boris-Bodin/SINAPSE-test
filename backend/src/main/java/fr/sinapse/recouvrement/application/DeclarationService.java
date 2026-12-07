@@ -5,6 +5,7 @@ import fr.sinapse.recouvrement.domain.Bareme;
 import fr.sinapse.recouvrement.domain.CalculException;
 import fr.sinapse.recouvrement.domain.CompteRepository;
 import fr.sinapse.recouvrement.domain.Declaration;
+import fr.sinapse.recouvrement.domain.DeclarationDejaDeposeeException;
 import fr.sinapse.recouvrement.domain.DeclarationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,10 +23,17 @@ public class DeclarationService {
     private final AvisEcheancePublisher avisEcheancePublisher;
 
     @Transactional(rollbackFor = CalculException.class)
-    public void deposer(Declaration d) throws CalculException {
+    public void deposer(Declaration d) throws CalculException, DeclarationDejaDeposeeException {
+        verifierPeriodeNonDeclaree(d);
         declarationRepo.save(d);
         calculerCotisations(d);
         avisEcheancePublisher.publier(d.getEmployeurId());
+    }
+
+    private void verifierPeriodeNonDeclaree(Declaration d) throws DeclarationDejaDeposeeException {
+        if (declarationRepo.existePour(d.getEmployeurId(), d.getPeriode())) {
+            throw new DeclarationDejaDeposeeException(d.getEmployeurId(), d.getPeriode());
+        }
     }
 
     private void calculerCotisations(Declaration d) throws CalculException {

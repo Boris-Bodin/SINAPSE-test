@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-add-declaration-periode
+      author: sinapse
+      preConditions:
+        - onFail: HALT
+        - onFailMessage: "La table declaration contient des lignes sans période : repartir d'une base vide (docker compose down -v)."
+        - sqlCheck:
+            expectedResult: 0
+            sql: select count(*) from declaration
+      changes:
+        - addColumn:
+            tableName: declaration
+            columns:
+              - column:
+                  name: annee
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: mois
+                  type: int
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: declaration
+            columnNames: employeur_id, annee, mois
+            constraintName: uk_declaration_employeur_periode

@@ -16,4 +16,9 @@ class JpaCompteRepository implements CompteRepository {
     public void majSolde(String employeurId, BigDecimal montant) {
         compteJpaRepository.crediterSolde(employeurId, montant);
     }
+
+    @Override
+    public boolean existe(String employeurId) {
+        return compteJpaRepository.existsById(employeurId);
+    }
 }

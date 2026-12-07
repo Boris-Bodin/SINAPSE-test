@@ -3,6 +3,7 @@ package fr.sinapse.recouvrement.domain;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.YearMonth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class BaremeTest {
 
     private static final String EMPLOYEUR_ID = "EMP-001";
+    private static final YearMonth PERIODE = YearMonth.of(2026, 1);
 
     private final Bareme bareme = new Bareme();
 
@@ -37,12 +39,12 @@ class BaremeTest {
 
     @Test
     void calculerRejectsMissingAssiette() {
-        assertThatThrownBy(() -> bareme.calculer(new Declaration(EMPLOYEUR_ID, null)))
+        assertThatThrownBy(() -> bareme.calculer(new Declaration(EMPLOYEUR_ID, PERIODE, null)))
                 .isInstanceOf(CalculException.class);
     }
 
     private Declaration declaration(String assiette) {
-        return new Declaration(EMPLOYEUR_ID, new BigDecimal(assiette));
+        return new Declaration(EMPLOYEUR_ID, PERIODE, new BigDecimal(assiette));
     }
 
 }

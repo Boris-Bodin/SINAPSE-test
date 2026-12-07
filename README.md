@@ -44,6 +44,17 @@ Variables d'environnement lues par `backend/src/main/resources/application.yaml`
 
 Le schéma est géré par Liquibase : chaque fichier de changements est référencé par un `include` dans `backend/src/main/resources/db/changelog/db.changelog-master.yaml`. Hibernate est en `validate`.
 
+## API
+
+Identification par session HTTP (cookie `JSESSIONID`), sans mot de passe. Le compte `EMP-001` est créé par Liquibase.
+
+| Méthode | Chemin | Corps | Réponses |
+|---------|--------|-------|----------|
+| `POST` | `/api/connexion` | `{"employeurId": "EMP-001"}` | `200 {"employeurId": "EMP-001"}`, `404` employeur inconnu, `400` identifiant vide |
+| `POST` | `/api/employeurs/{employeurId}/declarations` | `{"mois": 3, "annee": 2026, "montant": 1000.00}` | `201`, `401` non connecté, `403` autre employeur que celui connecté, `409` période déjà déclarée, `422` montant négatif, `400` champ manquant ou mois hors 1-12 |
+
+`montant` est l'assiette : la cotisation (10 %) est calculée par le backend et créditée sur le solde du compte.
+
 ## Tests
 
 ```bash

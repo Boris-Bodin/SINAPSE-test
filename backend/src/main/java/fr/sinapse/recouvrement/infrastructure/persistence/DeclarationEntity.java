@@ -27,5 +27,13 @@ class DeclarationEntity {
 
     @Setter
     @Column(nullable = false)
+    private int annee;
+
+    @Setter
+    @Column(nullable = false)
+    private int mois;
+
+    @Setter
+    @Column(nullable = false)
     private BigDecimal assiette;
 }
