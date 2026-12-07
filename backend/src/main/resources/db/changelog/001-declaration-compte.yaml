@@ -1,0 +1,55 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-compte
+      author: sinapse
+      changes:
+        - createTable:
+            tableName: compte
+            columns:
+              - column:
+                  name: employeur_id
+                  type: varchar(50)
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: solde
+                  type: numeric(19,2)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 001-create-declaration
+      author: sinapse
+      changes:
+        - createTable:
+            tableName: declaration
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+              - column:
+                  name: employeur_id
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: assiette
+                  type: numeric(19,2)
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 001-insert-compte-employeur
+      author: sinapse
+      changes:
+        - insert:
+            tableName: compte
+            columns:
+              - column:
+                  name: employeur_id
+                  value: EMP-001
+              - column:
+                  name: solde
+                  valueNumeric: 0

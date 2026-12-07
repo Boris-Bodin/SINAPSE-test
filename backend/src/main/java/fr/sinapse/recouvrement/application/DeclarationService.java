@@ -1,17 +1,33 @@
 package fr.sinapse.recouvrement.application;
 
+import fr.sinapse.recouvrement.domain.AvisEcheancePublisher;
+import fr.sinapse.recouvrement.domain.Bareme;
+import fr.sinapse.recouvrement.domain.CalculException;
+import fr.sinapse.recouvrement.domain.CompteRepository;
+import fr.sinapse.recouvrement.domain.Declaration;
+import fr.sinapse.recouvrement.domain.DeclarationRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 
 @Service
+@RequiredArgsConstructor
 public class DeclarationService {
 
+    private final DeclarationRepository declarationRepo;
+    private final CompteRepository compteRepo;
+    private final Bareme bareme;
+    private final AvisEcheancePublisher avisEcheancePublisher;
+
+    @Transactional(rollbackFor = CalculException.class)
     public void deposer(Declaration d) throws CalculException {
         declarationRepo.save(d);
         calculerCotisations(d);
-        jmsTemplate.convertAndSend("avis-echeance", d.getEmployeurId());
+        avisEcheancePublisher.publier(d.getEmployeurId());
     }
 
-    @Transactional
     private void calculerCotisations(Declaration d) throws CalculException {
         BigDecimal montant = bareme.calculer(d);
         compteRepo.majSolde(d.getEmployeurId(), montant);
