@@ -50,10 +50,10 @@ Identification par session HTTP (cookie `JSESSIONID`), sans mot de passe. Le com
 
 | Méthode | Chemin | Corps | Réponses |
 |---------|--------|-------|----------|
-| `POST` | `/api/connexion` | `{"employeurId": "EMP-001"}` | `200 {"employeurId": "EMP-001"}`, `404` employeur inconnu, `400` identifiant vide |
-| `POST` | `/api/employeurs/{employeurId}/declarations` | `{"mois": 3, "annee": 2026, "montant": 1000.00}` | `201`, `401` non connecté, `403` autre employeur que celui connecté, `409` période déjà déclarée, `422` montant négatif, `400` champ manquant ou mois hors 1-12 |
+| `POST` | `/api/connexion` | `{"employeurId": "EMP-001"}` | `200 {"employeurId": "EMP-001"}`, `404` employeur inconnu, `400` identifiant vide. Une tentative, même refusée, ferme la session de l'employeur précédemment connecté. |
+| `POST` | `/api/employeurs/{employeurId}/declarations` | `{"mois": 3, "annee": 2026, "montant": 1000.00}` | `201`, `200` dépôt identique (même période, même montant), `401` non connecté, `403` autre employeur que celui connecté, `409` montant différent pour une période déjà déclarée, `422` montant négatif, `404` compte de l'employeur introuvable (rien n'est enregistré), `400` champ manquant, mois hors 1-12 ou mois et année non entiers |
 
-`montant` est l'assiette : la cotisation (10 %) est calculée par le backend et créditée sur le solde du compte.
+`montant` est l'assiette : la cotisation (10 %) est calculée par le backend et créditée sur le solde du compte. Il accepte aussi une chaîne décimale (`"1000.00"`) : le front l'envoie sous cette forme pour qu'un grand montant ne perde pas ses centimes en passant par un nombre JavaScript.
 
 ## Avis d'échéance
 
@@ -86,12 +86,12 @@ Accessibilité :
 
 - Période : deux `<select matNativeControl>` natifs dans un `<fieldset>`. `<input type="month">` n'est pas pris en charge par Firefox ni Safari desktop et se rend mal aux lecteurs d'écran ; un champ texte « MM/AAAA » impose un format à deviner.
   L'aide de la période décrit le `<fieldset>` (`aria-describedby`), pas chaque liste : NVDA lisait la même aide sur Mois et sur Année.
-- Montant : `type="text"` + `inputmode="decimal"`, virgule et espaces acceptés, deux décimales au plus.
+- Montant : `type="text"` + `inputmode="decimal"`, virgule et espaces acceptés, deux décimales au plus. Le groupe est décrit par « Montant servant au calcul de vos cotisations ».
 - Erreurs affichées seulement après un envoi, pas en quittant un champ (`ErrorStateMatcher` de `shared/formulaires.ts`).
 - Formulaire invalide : aucun appel API, focus sur le premier champ invalide (classe `ng-invalid` : Material ne pose pas `aria-invalid` sur un champ obligatoire vide) et annonce des champs à corriger, par exemple « 3 champs à corriger : Mois, Année, Montant. ».
 - Messages des champs : la région `aria-live` de Material est retirée (`MessagesSansRegionLive`). Avec elle, NVDA lisait chaque erreur deux fois et relisait l'aide à chaque frappe.
-- Envoi : bouton `disabledInteractive` (`aria-disabled`, garde le focus), second envoi ignoré, zone `role="status"` « Envoi de la déclaration en cours ».
-- Résultat (201, 200, 409, panne) : encadré qui reçoit le focus. La saisie n'est jamais effacée sur une erreur. Une session expirée (401, 403) renvoie à la connexion et restitue la saisie après reconnexion du même employeur.
+- Envoi : bouton `disabledInteractive` (`aria-disabled`, garde le focus), second envoi ignoré, période et montant figés. Les deux groupes de champs passent en `aria-busy` ; la zone `role="status"` « Envoi de la déclaration en cours » reste hors de ces groupes pour être lue sans attendre.
+- Résultat (201, 200, 409, panne) : encadré qui reçoit le focus, avec un contour visible comme le titre. Sans réponse après 15 s, l'attente s'arrête : l'encadré indique que la déclaration a peut-être été enregistrée et propose de la renvoyer. « Réessayer » et « Renvoyer » envoient exactement la déclaration précédente et placent le focus sur le bouton d'envoi pendant l'attente. La saisie n'est jamais effacée sur une erreur. Une session expirée (401, 403) renvoie à la connexion et restitue la saisie après reconnexion du même employeur.
 - Parcours vérifié avec NVDA 2026.3 et Chrome, journal de parole à l'appui.
 - axe-core contrôle les deux écrans dans les tests Vitest (`src/testing/accessibility.ts`) : ouverture, erreurs affichées et réponses 201 et 409. La règle de contraste est désactivée, car jsdom ne calcule pas les couleurs ; le contraste reste à vérifier dans un navigateur.
 
