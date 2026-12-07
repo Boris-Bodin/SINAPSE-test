@@ -12,11 +12,12 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -41,19 +42,20 @@ class DeclarationServiceTest {
     }
 
     @Test
-    void givenADeclarationThenDeposerShouldReturnVoidAndUpdateSolde() throws Exception {
-        Declaration declaration = createDeclaration(new BigDecimal("1000.00"));
+    void givenADeclarationThenDeposerShouldCreateItAndUpdateSolde() throws Exception {
+        Declaration declaration = createDeclaration("1000.00");
+        when(declarationRepo.enregistrerSiPeriodeLibre(declaration)).thenReturn(true);
 
-        declarationService.deposer(declaration);
+        assertThat(declarationService.deposer(declaration)).isTrue();
 
-        verify(declarationRepo).save(declaration);
         verify(compteRepo).majSolde(EMPLOYEUR_ID, MONTANT_COTISATIONS);
         verify(avisEcheancePublisher).publier(EMPLOYEUR_ID);
     }
 
     @Test
     void givenANegativeAssietteThenDeposerShouldThrowWithoutUpdatingSoldeNorPublishing() {
-        Declaration declaration = createDeclaration(new BigDecimal("-1.00"));
+        Declaration declaration = createDeclaration("-1.00");
+        when(declarationRepo.enregistrerSiPeriodeLibre(declaration)).thenReturn(true);
 
         assertThatThrownBy(() -> declarationService.deposer(declaration)).isInstanceOf(CalculException.class);
 
@@ -61,19 +63,28 @@ class DeclarationServiceTest {
     }
 
     @Test
-    void givenAnAlreadyDeclaredPeriodeThenDeposerShouldThrowWithoutSavingNorUpdatingSolde() {
-        when(declarationRepo.existePour(EMPLOYEUR_ID, PERIODE)).thenReturn(true);
-        Declaration declaration = createDeclaration(new BigDecimal("1000.00"));
+    void givenTheSameDeclarationAlreadyDeposeeThenDeposerShouldSucceedWithoutCreatingNorUpdatingSolde() throws Exception {
+        when(declarationRepo.enregistrerSiPeriodeLibre(any())).thenReturn(false);
+        when(declarationRepo.trouver(EMPLOYEUR_ID, PERIODE)).thenReturn(Optional.of(createDeclaration("1000.00")));
 
-        assertThatThrownBy(() -> declarationService.deposer(declaration))
-                .isInstanceOf(DeclarationDejaDeposeeException.class);
+        assertThat(declarationService.deposer(createDeclaration("1000.0"))).isFalse();
 
-        verify(declarationRepo, never()).save(any());
         verifyNoInteractions(compteRepo, avisEcheancePublisher);
     }
 
-    private Declaration createDeclaration(BigDecimal assiette) {
-        return new Declaration(EMPLOYEUR_ID, PERIODE, assiette);
+    @Test
+    void givenAnotherDeclarationAlreadyDeposeeForThePeriodeThenDeposerShouldThrowWithoutUpdatingSolde() {
+        when(declarationRepo.enregistrerSiPeriodeLibre(any())).thenReturn(false);
+        when(declarationRepo.trouver(EMPLOYEUR_ID, PERIODE)).thenReturn(Optional.of(createDeclaration("1000.00")));
+
+        assertThatThrownBy(() -> declarationService.deposer(createDeclaration("500.00")))
+                .isInstanceOf(DeclarationDejaDeposeeException.class);
+
+        verifyNoInteractions(compteRepo, avisEcheancePublisher);
+    }
+
+    private Declaration createDeclaration(String assiette) {
+        return new Declaration(EMPLOYEUR_ID, PERIODE, new BigDecimal(assiette));
     }
 
 }

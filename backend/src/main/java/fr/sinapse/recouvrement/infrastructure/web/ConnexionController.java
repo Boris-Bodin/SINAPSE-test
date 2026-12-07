@@ -21,6 +21,7 @@ class ConnexionController {
     @PostMapping
     ConnexionResponse connecter(@Valid @RequestBody ConnexionRequest request, HttpServletRequest httpRequest)
             throws EmployeurInconnuException {
+        sessionEmployeur.fermer(httpRequest);
         connexionService.connecter(request.employeurId());
         sessionEmployeur.ouvrir(httpRequest, request.employeurId());
         return new ConnexionResponse(request.employeurId());

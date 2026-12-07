@@ -5,10 +5,11 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 
-@Mapper(componentModel = MappingConstants.ComponentModel.SPRING)
+import java.time.YearMonth;
+
+@Mapper(componentModel = MappingConstants.ComponentModel.SPRING, imports = YearMonth.class)
 interface DeclarationEntityMapper {
 
-    @Mapping(target = "annee", source = "periode.year")
-    @Mapping(target = "mois", source = "periode.monthValue")
-    DeclarationEntity toEntity(Declaration declaration);
+    @Mapping(target = "periode", expression = "java(YearMonth.of(entity.getAnnee(), entity.getMois()))")
+    Declaration toDomain(DeclarationEntity entity);
 }

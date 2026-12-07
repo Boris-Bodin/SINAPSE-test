@@ -43,10 +43,31 @@ class RecouvrementApiIntegrationTest {
     }
 
     @Test
+    void aRejectedConnexionEndsThePreviousEmployeurSession() {
+        MockHttpSession session = sessionConnectee();
+
+        assertThat(connecter("EMP-INCONNU", session)).hasStatus(HttpStatus.NOT_FOUND);
+
+        assertThat(deposer(EMPLOYEUR_ID, session, 8, 2024, "1000.00")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     void depotCreatesTheDeclarationOfTheConnectedEmployeur() {
         MockHttpSession session = sessionConnectee();
 
-        assertThat(deposer(EMPLOYEUR_ID, session, 1, 2024, "1000.00")).hasStatus(HttpStatus.CREATED);
+        assertThat(deposer(EMPLOYEUR_ID, session, 1, 2024, "1000.00"))
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson().isLenientlyEqualTo(confirmation(1, 2024, "1000.00"));
+    }
+
+    @Test
+    void depotOfTheSameDeclarationAgainConfirmsItWithOk() {
+        MockHttpSession session = sessionConnectee();
+        deposer(EMPLOYEUR_ID, session, 6, 2024, "1000.00");
+
+        assertThat(deposer(EMPLOYEUR_ID, session, 6, 2024, "1000.00"))
+                .hasStatusOk()
+                .bodyJson().isLenientlyEqualTo(confirmation(6, 2024, "1000.00"));
     }
 
     @Test
@@ -70,6 +91,19 @@ class RecouvrementApiIntegrationTest {
     }
 
     @Test
+    void depotRejectsAMontantWithMoreThanTwoDecimals() {
+        assertThat(deposer(EMPLOYEUR_ID, sessionConnectee(), 7, 2024, "1000.001"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void depotRejectsAFractionalMois() {
+        assertThat(deposer(EMPLOYEUR_ID, sessionConnectee(), """
+                {"mois": 3.9, "annee": 2024, "montant": 1000.00}
+                """)).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void depotRequiresAConnectedEmployeur() {
         assertThat(deposer(EMPLOYEUR_ID, new MockHttpSession(), 4, 2024, "1000.00"))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
@@ -87,6 +121,12 @@ class RecouvrementApiIntegrationTest {
         return session;
     }
 
+    private static String confirmation(int mois, int annee, String montant) {
+        return """
+                {"employeurId": "%s", "mois": %d, "annee": %d, "montant": %s}
+                """.formatted(EMPLOYEUR_ID, mois, annee, montant);
+    }
+
     private MvcTestResult connecter(String employeurId, MockHttpSession session) {
         return mockMvc.post().uri("/api/connexion")
                 .session(session)
@@ -98,12 +138,16 @@ class RecouvrementApiIntegrationTest {
     }
 
     private MvcTestResult deposer(String employeurId, MockHttpSession session, int mois, int annee, String montant) {
+        return deposer(employeurId, session, """
+                {"mois": %d, "annee": %d, "montant": %s}
+                """.formatted(mois, annee, montant));
+    }
+
+    private MvcTestResult deposer(String employeurId, MockHttpSession session, String corps) {
         return mockMvc.post().uri("/api/employeurs/{employeurId}/declarations", employeurId)
                 .session(session)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"mois": %d, "annee": %d, "montant": %s}
-                        """.formatted(mois, annee, montant))
+                .content(corps)
                 .exchange();
     }
 

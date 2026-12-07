@@ -23,15 +23,21 @@ public class DeclarationService {
     private final AvisEcheancePublisher avisEcheancePublisher;
 
     @Transactional(rollbackFor = CalculException.class)
-    public void deposer(Declaration d) throws CalculException, DeclarationDejaDeposeeException {
-        verifierPeriodeNonDeclaree(d);
-        declarationRepo.save(d);
+    public boolean deposer(Declaration d) throws CalculException, DeclarationDejaDeposeeException {
+        if (!declarationRepo.enregistrerSiPeriodeLibre(d)) {
+            verifierMemeContenu(d);
+            return false;
+        }
         calculerCotisations(d);
         avisEcheancePublisher.publier(d.getEmployeurId());
+        return true;
     }
 
-    private void verifierPeriodeNonDeclaree(Declaration d) throws DeclarationDejaDeposeeException {
-        if (declarationRepo.existePour(d.getEmployeurId(), d.getPeriode())) {
+    private void verifierMemeContenu(Declaration d) throws DeclarationDejaDeposeeException {
+        Declaration existante = declarationRepo.trouver(d.getEmployeurId(), d.getPeriode())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Période " + d.getPeriode() + " occupée sans déclaration pour l'employeur " + d.getEmployeurId()));
+        if (!existante.aLeMemeContenuQue(d)) {
             throw new DeclarationDejaDeposeeException(d.getEmployeurId(), d.getPeriode());
         }
     }

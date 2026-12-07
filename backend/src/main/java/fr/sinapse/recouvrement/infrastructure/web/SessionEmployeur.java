@@ -19,6 +19,10 @@ class SessionEmployeur {
         request.changeSessionId();
     }
 
+    void fermer(HttpServletRequest request) {
+        Optional.ofNullable(request.getSession(false)).ifPresent(session -> session.removeAttribute(EMPLOYEUR_CONNECTE));
+    }
+
     void verifierAcces(HttpServletRequest request, String employeurId) {
         String employeurConnecte = employeurConnecte(request)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Aucun employeur connecté"));

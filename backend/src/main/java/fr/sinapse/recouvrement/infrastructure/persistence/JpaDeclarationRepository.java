@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.YearMonth;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -15,12 +16,16 @@ class JpaDeclarationRepository implements DeclarationRepository {
     private final DeclarationEntityMapper declarationEntityMapper;
 
     @Override
-    public void save(Declaration declaration) {
-        declarationJpaRepository.save(declarationEntityMapper.toEntity(declaration));
+    public boolean enregistrerSiPeriodeLibre(Declaration declaration) {
+        YearMonth periode = declaration.getPeriode();
+        int lignesInserees = declarationJpaRepository.insererSiPeriodeLibre(declaration.getEmployeurId(),
+                periode.getYear(), periode.getMonthValue(), declaration.getAssiette());
+        return lignesInserees == 1;
     }
 
     @Override
-    public boolean existePour(String employeurId, YearMonth periode) {
-        return declarationJpaRepository.existsByEmployeurIdAndAnneeAndMois(employeurId, periode.getYear(), periode.getMonthValue());
+    public Optional<Declaration> trouver(String employeurId, YearMonth periode) {
+        return declarationJpaRepository.findByEmployeurIdAndAnneeAndMois(employeurId, periode.getYear(), periode.getMonthValue())
+                .map(declarationEntityMapper::toDomain);
     }
 }

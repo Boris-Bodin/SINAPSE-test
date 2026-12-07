@@ -1,10 +1,11 @@
 package fr.sinapse.recouvrement.domain;
 
 import java.time.YearMonth;
+import java.util.Optional;
 
 public interface DeclarationRepository {
 
-    void save(Declaration declaration);
+    boolean enregistrerSiPeriodeLibre(Declaration declaration);
 
-    boolean existePour(String employeurId, YearMonth periode);
+    Optional<Declaration> trouver(String employeurId, YearMonth periode);
 }

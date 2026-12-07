@@ -15,8 +15,19 @@ import org.springframework.jms.core.JmsTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,6 +50,9 @@ class DeclarationServiceIntegrationTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private DataSource dataSource;
 
     private JmsTemplate avisEcheanceReader;
 
@@ -106,12 +120,88 @@ class DeclarationServiceIntegrationTest {
         assertThat(avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE)).isNull();
     }
 
+    @Test
+    void deposerAcceptsTheSameDeclarationAgainWithoutCreditingSoldeAgain() throws Exception {
+        YearMonth periode = YearMonth.of(2025, 5);
+        declarationService.deposer(declaration(periode, "1000.00"));
+        avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE);
+        BigDecimal soldeAvant = soldeEmployeur();
+
+        assertThat(declarationService.deposer(declaration(periode, "1000.00"))).isFalse();
+
+        assertThat(countDeclarations(periode)).isEqualTo(1);
+        assertThat(soldeEmployeur()).isEqualByComparingTo(soldeAvant);
+        assertThat(avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE)).isNull();
+    }
+
+    @Test
+    void twoConcurrentIdenticalDepotsBothSucceedAndCreditSoldeOnce() throws Exception {
+        YearMonth periode = YearMonth.of(2025, 6);
+        BigDecimal soldeAvant = soldeEmployeur();
+        ExecutorService instances = Executors.newFixedThreadPool(2);
+        List<Future<Boolean>> depots = new ArrayList<>();
+
+        // Holding the compte row keeps the first depot uncommitted until the second one is in flight too,
+        // so both really race on the same periode instead of running one after the other.
+        try (Connection verrouCompte = dataSource.getConnection()) {
+            verrouCompte.setAutoCommit(false);
+            verrouillerCompte(verrouCompte);
+            for (int i = 0; i < 2; i++) {
+                depots.add(instances.submit(() -> declarationService.deposer(declaration(periode, "1000.00"))));
+            }
+            attendreTransactionsBloquees(2);
+            verrouCompte.commit();
+        } finally {
+            instances.shutdown();
+        }
+
+        assertThat(declarationsCreees(depots)).containsExactlyInAnyOrder(true, false);
+        assertThat(countDeclarations(periode)).isEqualTo(1);
+        assertThat(soldeEmployeur()).isEqualByComparingTo(soldeAvant.add(new BigDecimal("100.00")));
+        assertThat(avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE)).isEqualTo(EMPLOYEUR_ID);
+        assertThat(avisEcheanceReader.receiveAndConvert(AVIS_ECHEANCE)).isNull();
+    }
+
+    private void verrouillerCompte(Connection connection) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("select solde from compte where employeur_id = ? for update")) {
+            statement.setString(1, EMPLOYEUR_ID);
+            statement.execute();
+        }
+    }
+
+    private void attendreTransactionsBloquees(int attendues) throws InterruptedException {
+        long limite = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (transactionsBloquees() < attendues) {
+            if (System.nanoTime() > limite) {
+                throw new AssertionError("Moins de " + attendues + " transactions en attente de verrou après 10 s");
+            }
+            Thread.sleep(20);
+        }
+    }
+
+    private int transactionsBloquees() {
+        return jdbcTemplate.queryForObject("select count(distinct pid) from pg_locks where not granted", Integer.class);
+    }
+
+    private static List<Boolean> declarationsCreees(List<Future<Boolean>> depots) throws Exception {
+        List<Boolean> creees = new ArrayList<>();
+        for (Future<Boolean> depot : depots) {
+            creees.add(depot.get(10, TimeUnit.SECONDS));
+        }
+        return creees;
+    }
+
     private Declaration declaration(YearMonth periode, String assiette) {
         return new Declaration(EMPLOYEUR_ID, periode, new BigDecimal(assiette));
     }
 
     private int countDeclarations() {
         return jdbcTemplate.queryForObject("select count(*) from declaration", Integer.class);
+    }
+
+    private int countDeclarations(YearMonth periode) {
+        return jdbcTemplate.queryForObject("select count(*) from declaration where employeur_id = ? and annee = ? and mois = ?",
+                Integer.class, EMPLOYEUR_ID, periode.getYear(), periode.getMonthValue());
     }
 
     private BigDecimal soldeEmployeur() {
