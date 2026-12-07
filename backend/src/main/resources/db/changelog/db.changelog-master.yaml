@@ -3,3 +3,5 @@ databaseChangeLog:
       file: db/changelog/001-declaration-compte.yaml
   - include:
       file: db/changelog/002-declaration-periode.yaml
+  - include:
+      file: db/changelog/003-avis-echeance.yaml

@@ -10,18 +10,21 @@ import org.testcontainers.utility.DockerImageName;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
+	// Testcontainers 1.x only knows the image under its former name.
+	static final DockerImageName ARTEMIS_IMAGE = DockerImageName.parse("apache/artemis:2.57.0-alpine")
+			.asCompatibleSubstituteFor("apache/activemq-artemis");
+	static final DockerImageName POSTGRES_IMAGE = DockerImageName.parse("postgres:18-alpine");
+
 	@Bean
 	@ServiceConnection
 	ArtemisContainer artemisContainer() {
-		// Testcontainers 1.x only knows the image under its former name.
-		return new ArtemisContainer(DockerImageName.parse("apache/artemis:2.57.0-alpine")
-				.asCompatibleSubstituteFor("apache/activemq-artemis"));
+		return new ArtemisContainer(ARTEMIS_IMAGE);
 	}
 
 	@Bean
 	@ServiceConnection
 	PostgreSQLContainer<?> postgresContainer() {
-		return new PostgreSQLContainer<>(DockerImageName.parse("postgres:18-alpine"));
+		return new PostgreSQLContainer<>(POSTGRES_IMAGE);
 	}
 
 }

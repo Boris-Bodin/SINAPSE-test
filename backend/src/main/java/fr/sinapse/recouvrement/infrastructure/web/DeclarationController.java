@@ -4,6 +4,7 @@ import fr.sinapse.recouvrement.application.DeclarationService;
 import fr.sinapse.recouvrement.domain.CalculException;
 import fr.sinapse.recouvrement.domain.Declaration;
 import fr.sinapse.recouvrement.domain.DeclarationDejaDeposeeException;
+import fr.sinapse.recouvrement.domain.EmployeurInconnuException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +27,7 @@ class DeclarationController {
     @PostMapping
     ResponseEntity<DepotResponse> deposer(@PathVariable String employeurId, @Valid @RequestBody DeclarationRequest request,
                                           HttpServletRequest httpRequest)
-            throws CalculException, DeclarationDejaDeposeeException {
+            throws CalculException, DeclarationDejaDeposeeException, EmployeurInconnuException {
         sessionEmployeur.verifierAcces(httpRequest, employeurId);
         Declaration declaration = request.toDeclaration(employeurId);
         boolean creee = declarationService.deposer(declaration);

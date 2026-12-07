@@ -11,5 +11,5 @@ interface CompteJpaRepository extends JpaRepository<CompteEntity, String> {
 
     @Modifying
     @Query("update CompteEntity c set c.solde = c.solde + :montant where c.employeurId = :employeurId")
-    void crediterSolde(@Param("employeurId") String employeurId, @Param("montant") BigDecimal montant);
+    int crediterSolde(@Param("employeurId") String employeurId, @Param("montant") BigDecimal montant);
 }

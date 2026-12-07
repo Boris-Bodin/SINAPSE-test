@@ -26,3 +26,7 @@ management:
   endpoint:
     health:
       show-details: always
+
+recouvrement:
+  avis-echeance:
+    delai-publication: 1s

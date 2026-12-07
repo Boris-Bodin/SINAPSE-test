@@ -7,6 +7,7 @@ import fr.sinapse.recouvrement.domain.CompteRepository;
 import fr.sinapse.recouvrement.domain.Declaration;
 import fr.sinapse.recouvrement.domain.DeclarationDejaDeposeeException;
 import fr.sinapse.recouvrement.domain.DeclarationRepository;
+import fr.sinapse.recouvrement.domain.EmployeurInconnuException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +18,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,7 +51,7 @@ class DeclarationServiceTest {
         assertThat(declarationService.deposer(declaration)).isTrue();
 
         verify(compteRepo).majSolde(EMPLOYEUR_ID, MONTANT_COTISATIONS);
-        verify(avisEcheancePublisher).publier(EMPLOYEUR_ID);
+        verify(avisEcheancePublisher).publier(EMPLOYEUR_ID, PERIODE);
     }
 
     @Test
@@ -60,6 +62,17 @@ class DeclarationServiceTest {
         assertThatThrownBy(() -> declarationService.deposer(declaration)).isInstanceOf(CalculException.class);
 
         verifyNoInteractions(compteRepo, avisEcheancePublisher);
+    }
+
+    @Test
+    void givenAMissingCompteThenDeposerShouldThrowWithoutPublishing() throws Exception {
+        Declaration declaration = createDeclaration("1000.00");
+        when(declarationRepo.enregistrerSiPeriodeLibre(declaration)).thenReturn(true);
+        doThrow(new EmployeurInconnuException(EMPLOYEUR_ID)).when(compteRepo).majSolde(EMPLOYEUR_ID, MONTANT_COTISATIONS);
+
+        assertThatThrownBy(() -> declarationService.deposer(declaration)).isInstanceOf(EmployeurInconnuException.class);
+
+        verifyNoInteractions(avisEcheancePublisher);
     }
 
     @Test

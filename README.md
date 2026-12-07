@@ -55,6 +55,20 @@ Identification par session HTTP (cookie `JSESSIONID`), sans mot de passe. Le com
 
 `montant` est l'assiette : la cotisation (10 %) est calculée par le backend et créditée sur le solde du compte.
 
+## Avis d'échéance
+
+Le premier dépôt d'une période (`201`) émet un avis d'échéance dans la file JMS `avis-echeance` (corps : l'identifiant employeur). Un dépôt identique (`200`) ou refusé (`409`) n'en émet pas.
+
+L'avis passe par une outbox transactionnelle :
+
+1. Le dépôt enregistre l'avis dans la table `avis_echeance`, clé `(employeur_id, annee, mois)`, dans la même transaction que la déclaration et le solde. Il réussit même si Artemis est indisponible.
+2. Une tâche planifiée publie les avis en attente (`publie_le` nul), toutes les `recouvrement.avis-echeance.delai-publication` (défaut `1s`). Après une panne du broker ou un redémarrage du backend, elle reprend les avis restés en attente.
+3. Chaque avis est réservé par `select … for update skip locked`, envoyé, puis marqué publié dans la même transaction. Plusieurs instances peuvent tourner : un avis réservé par l'une est ignoré par les autres.
+
+Si le processus s'arrête après l'envoi JMS mais avant le commit qui marque l'avis publié, l'avis reste en attente et il est envoyé une seconde fois. Chaque message porte la propriété `_AMQ_DUPL_ID` (`avis-echeance:<employeurId>:<aaaa-mm>`) : la détection de doublons d'Artemis écarte ce second envoi, et l'avis n'arrive qu'une fois dans la file.
+
+Limite : Artemis ne retient que les 20 000 derniers identifiants reçus (`id-cache-size`, valeur par défaut). Un renvoi survenant après plus de 20 000 messages porteurs d'un identifiant serait de nouveau livré. Le consommateur reste la dernière ligne de défense.
+
 ## Tests
 
 ```bash

@@ -1,0 +1,45 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-create-avis-echeance
+      author: sinapse
+      changes:
+        - createTable:
+            tableName: avis_echeance
+            columns:
+              - column:
+                  name: employeur_id
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: annee
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: mois
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: cree_le
+                  type: timestamp with time zone
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: publie_le
+                  type: timestamp with time zone
+        - addPrimaryKey:
+            tableName: avis_echeance
+            columnNames: employeur_id, annee, mois
+            constraintName: pk_avis_echeance
+        - addForeignKeyConstraint:
+            baseTableName: avis_echeance
+            baseColumnNames: employeur_id, annee, mois
+            referencedTableName: declaration
+            referencedColumnNames: employeur_id, annee, mois
+            constraintName: fk_avis_echeance_declaration
+        - sql:
+            dbms: postgresql
+            sql: create index ix_avis_echeance_en_attente on avis_echeance (cree_le) where publie_le is null
